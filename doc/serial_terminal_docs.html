@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serial Debug Assistant — Documentation</title>
+<meta name="description" content="Documentation for the Serial Debug Assistant: a browser-based UART, I²C, SPI and logic-analyzer workbench built on the Web Serial API.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="serial_terminal_docs.css">
+</head>
+<body>
+
+<header>
+  <div class="head-inner">
+    <div class="brand"><span class="dot"></span>WWW.DEVTOOLS.COM<small>&nbsp;/ DOCS</small></div>
+    <div class="head-spacer"></div>
+    <!-- Opens in this tab on purpose: nothing is running here to lose. -->
+    <a class="head-link primary" href="../serial_debug_assistant.html" id="openApp">
+      ⌁&nbsp;<span class="long">Open&nbsp;</span>Serial Terminal
+    </a>
+    <div class="theme-toggle" id="themeToggle" title="Switch colour scheme — shared with the terminal">
+      <span id="themeIcon">🌙</span><span id="themeLabel">Dark</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <nav class="toc" aria-label="Table of contents">
+    <input type="text" class="toc-search" id="tocSearch" placeholder="Filter docs…" autocomplete="off" spellcheck="false">
+    <div id="tocList"></div>
+  </nav>
+
+  <main>
+
+    <div class="hero">
+      <h1>Serial Debug Assistant</h1>
+      <p>A UART · I²C · SPI · logic-analyzer workbench that runs in a browser tab and talks to real
+         hardware over the Web Serial API. No install, no driver, no Electron.</p>
+      <div class="cta">
+        <a class="head-link primary" href="../serial_debug_assistant.html">⌁ Launch the terminal</a>
+        <a class="head-link" href="#quick-start">Quick start</a>
+        <a class="head-link" href="#troubleshooting">Troubleshooting</a>
+      </div>
+      <div class="badges">
+        <span class="badge">Web Serial</span>
+        <span class="badge">Vanilla JS — no framework</span>
+        <span class="badge">Bounded memory</span>
+        <span class="badge">Dark / light</span>
+      </div>
+    </div>
+
+    <!-- ================= OVERVIEW ================= -->
+    <section id="overview">
+      <h2>Overview</h2>
+      <p>The app reads bytes from a serial port and presents them four ways at once. Every tab is fed
+         from the same byte stream, so you never have to choose between "terminal" and "plotter" —
+         switch tabs and the same capture is there, already parsed.</p>
+      <div class="grid">
+        <div class="card"><h4>Terminal</h4><p>Text, ASCII-escaped and a true offset hex dump, with
+          timestamps, search and a transmit box.</p></div>
+        <div class="card"><h4>Graph</h4><p>Plots <code>name=value</code> telemetry. Channels appear on
+          their own as they arrive — nothing to configure.</p></div>
+        <div class="card"><h4>Logic Analyzer</h4><p>8 digital + 2 analog channels from a compact binary
+          frame, with trigger and timing cursors.</p></div>
+        <div class="card"><h4>Protocol Analyzer</h4><p>Byte-level UART view, plus I²C and SPI decoded
+          from the captured digital lines.</p></div>
+      </div>
+      <div class="note"><strong>No hardware?</strong> Switch the source to <b>Simulator</b> and press
+        Connect. It generates a real byte stream that runs through the identical parser and storage
+        path, so every feature is explorable and nothing on screen is faked.</div>
+    </section>
+
+    <!-- ================= QUICK START ================= -->
+    <section id="quick-start">
+      <h2>Quick start</h2>
+      <p>Web Serial only works in a <strong>secure context</strong>, in a <strong>top-level tab</strong>,
+         on a Chromium browser. Serve the folder rather than double-clicking the file:</p>
+      <pre><code>python -m http.server 8000</code></pre>
+      <p>Then open <code>http://localhost:8000/serial_debug_assistant.html</code>.</p>
+      <ol>
+        <li>Leave the source on <b>Device</b>.</li>
+        <li>Press <b>＋</b> and pick your port in the browser's chooser — this grants permission.</li>
+        <li>Set the <b>Baud</b> rate to match your firmware.</li>
+        <li>Press <b>Connect</b>.</li>
+      </ol>
+      <div class="warn"><strong>Opening the file directly does not work for real ports.</strong>
+        A <code>file://</code> page is not a secure context, so the browser refuses to expose serial
+        ports. The app detects this and shows a banner. Simulator mode still works fully.</div>
+    </section>
+
+    <!-- ================= TOOLBAR ================= -->
+    <section id="toolbar">
+      <h2>The toolbar</h2>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Control</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Device / Simulator</b></td><td>Chooses the data source. Locked while connected.</td></tr>
+          <tr><td><b>Port</b> + <b>＋</b></td><td>Ports you have granted access to. <b>＋</b> opens the
+            browser's chooser to add one — browsers never list ports you have not approved.</td></tr>
+          <tr><td><b>Baud</b></td><td>Must match the device. Pick from the list <em>or type any custom rate</em>.</td></tr>
+          <tr><td><b>⚙</b></td><td>Data bits, parity, stop bits, flow control, read-buffer size. The status
+            bar shows the result, e.g. <code>115200-8-N-1</code>.</td></tr>
+          <tr><td><b>Connect</b></td><td>Opens the port and starts reading. <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</td></tr>
+          <tr><td><b>⏸ Freeze / ▶ Resume</b></td><td>Holds every view. <em>Acquisition is not interrupted</em>
+            — bytes keep arriving and recording, only the display stops. Resume keeps your zoom and scroll
+            position. <kbd>Space</kbd>.</td></tr>
+          <tr><td><b>◉ Live</b></td><td>Snaps every view back to live: unfreeze, release a trigger hold,
+            resume following. Lit while everything is live, dim when anything is holding it back — so it
+            doubles as a status light.</td></tr>
+          <tr><td><b>🗑 Clear All</b></td><td>Empties every buffer. <kbd>Ctrl</kbd>+<kbd>K</kbd> clears only
+            the tab you are on.</td></tr>
+          <tr><td><b>Sim</b></td><td>What the simulator transmits. Each mode feeds different tabs — see
+            <a href="#simulator">Simulator modes</a>.</td></tr>
+          <tr><td><b>⇩ CSV</b></td><td>Exports the active tab. <kbd>Ctrl</kbd>+<kbd>S</kbd>.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <h3>Freeze versus Live</h3>
+      <p>Both un-hold things, so the split is deliberate: <b>Resume</b> un-freezes and leaves your view
+         exactly where you put it; <b>Live</b> un-freezes <em>and</em> jumps every view back to now.
+         Zoom into a glitch, freeze, inspect, resume — your zoom survives.</p>
+    </section>
+
+    <!-- ================= DATA FORMATS ================= -->
+    <section id="data-formats">
+      <h2>Feeding it data</h2>
+
+      <h3>Plain text telemetry</h3>
+      <p>No framing required. Channels are discovered automatically the first time they appear:</p>
+      <pre><code>temp=25.4,pressure=1013.2,rpm=1200</code></pre>
+      <p>Accepts <code>key=value</code> or <code>key:value</code>, separated by comma, semicolon or tab.
+         A bare <code>1,2,3</code> line becomes <code>ch0,ch1,ch2</code> when positional CSV is enabled in
+         <em>Settings ▸ Data &amp; parsing</em>.</p>
+
+      <h3>Binary sample frames</h3>
+      <p>12 bytes, little-endian. This is what drives the logic analyzer, the analog view and the
+         I²C/SPI decoders.</p>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Byte</th><th>Field</th></tr></thead>
+        <tbody>
+          <tr><td><code>0</code></td><td><code>0xAA</code> sync</td></tr>
+          <tr><td><code>1</code></td><td>frame type — <code>0x01</code> = sample</td></tr>
+          <tr><td><code>2..5</code></td><td><code>uint32</code> device timestamp, milliseconds</td></tr>
+          <tr><td><code>6</code></td><td>digital bitmask — bit <em>N</em> = channel D<em>N</em></td></tr>
+          <tr><td><code>7..8</code></td><td><code>uint16</code> analog A0 (0–4095)</td></tr>
+          <tr><td><code>9..10</code></td><td><code>uint16</code> analog A1 (0–4095)</td></tr>
+          <tr><td><code>11</code></td><td>checksum — XOR of bytes 0..10</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="note"><strong>Mixing both on one wire is supported.</strong> In <b>Auto</b> parse mode a
+        demux peels valid frames out of the stream and treats everything else as text. Sync plus checksum
+        makes a false positive in ASCII traffic negligible, so no escaping is needed.</div>
+      <div class="warn"><strong>Timestamps must be non-decreasing.</strong> They are mapped onto the host
+        clock so sub-tick timing inside a burst survives. A device clock that jumps backwards forces a
+        resync and can truncate a decode.</div>
+
+      <h3>Encoder reference</h3>
+      <p>The exact encoder the app uses, so firmware can be checked against it:</p>
+      <pre><code>uint8_t frame[12];
+frame[0] = 0xAA;
+frame[1] = 0x01;
+frame[2] = ts &amp; 0xFF;  frame[3] = (ts &gt;&gt; 8) &amp; 0xFF;
+frame[4] = (ts &gt;&gt; 16) &amp; 0xFF; frame[5] = (ts &gt;&gt; 24) &amp; 0xFF;
+frame[6] = digital_bits;
+frame[7] = a0 &amp; 0xFF;  frame[8] = (a0 &gt;&gt; 8) &amp; 0x0F;
+frame[9] = a1 &amp; 0xFF;  frame[10] = (a1 &gt;&gt; 8) &amp; 0x0F;
+uint8_t chk = 0;
+for (int i = 0; i &lt; 11; i++) chk ^= frame[i];
+frame[11] = chk;</code></pre>
+    </section>
+
+    <!-- ================= TERMINAL ================= -->
+    <section id="terminal">
+      <h2>Terminal tab</h2>
+      <p>Three views of the same capture, switched on the second tab row.</p>
+      <ul>
+        <li><b>Text</b> — one line per received line, with direction and timestamp.</li>
+        <li><b>ASCII</b> — same, but control characters are shown as <code>&lt;CR&gt;</code>,
+            <code>&lt;LF&gt;</code>, <code>&lt;ESC&gt;</code> rather than silently swallowed.</li>
+        <li><b>Hex</b> — a true hex dump with running absolute offsets and an ASCII gutter, over a rolling
+            1 MiB byte window.</li>
+      </ul>
+
+      <h3>Transmitting</h3>
+      <p>Type and press <kbd>Enter</kbd>. The line-ending selector appends LF, CRLF, CR or nothing.
+         Tick <b>HEX</b> to send the input as whitespace-separated bytes (<code>01 A5 FF</code>).
+         <kbd>↑</kbd> / <kbd>↓</kbd> recall history.</p>
+
+      <h3>Quick-send buttons</h3>
+      <p>The row under the transmit box. Press <b>✎ Edit</b> to open a table editor: add rows, rename,
+         set a payload, tick HEX, drag the <code>⠿</code> handle to reorder, <code>✕</code> to remove.
+         Hex payloads are validated on save. They are stored with the rest of your settings.</p>
+      <div class="tip"><strong>A quick-send button never changes your compose mode.</strong> Firing a hex
+        macro leaves the HEX checkbox alone, so plain text still sends as text afterwards.</div>
+
+      <h3>Search</h3>
+      <p><kbd>Ctrl</kbd>+<kbd>F</kbd> searches the whole buffer, not just what is on screen. Wrap the
+         query in slashes for a regular expression — <code>/rpm=\d{4}/</code>. Matches are highlighted and
+         <kbd>Enter</kbd> steps through them.</p>
+    </section>
+
+    <!-- ================= GRAPH ================= -->
+    <section id="graph">
+      <h2>Graph tab</h2>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>View</th><th>Use it for</th></tr></thead>
+        <tbody>
+          <tr><td><b>Line Chart</b></td><td>All channels on one time axis.</td></tr>
+          <tr><td><b>Stacked</b></td><td>One lane per channel, each auto-scaled — best when magnitudes differ wildly.</td></tr>
+          <tr><td><b>XY Plot</b></td><td>One channel against another, for phase and correlation.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <h3>Navigation</h3>
+      <p>Wheel zooms about the cursor, drag pans, <kbd>Shift</kbd>+drag measures a time interval,
+         double-click returns to live. Hovering reads out every channel's value at that instant.
+         Clicking a legend row hides or shows a channel.</p>
+      <h3>Normalise</h3>
+      <p>With <code>rpm</code> around 3900 and <code>current</code> around 2.5, a shared Y axis flattens the
+         small channels into the baseline. <b>Normalise</b> maps each channel onto its own visible range so
+         the shapes stay comparable; the per-channel ranges are then printed on the chart.</p>
+      <div class="note"><strong>Shaded bands.</strong> Zoomed out, points are aggregates rather than raw
+        samples, and the shaded envelope is that bucket's min/max. A spike between two plotted points is
+        still visible instead of silently dropped.</div>
+    </section>
+
+    <!-- ================= LOGIC ================= -->
+    <section id="logic">
+      <h2>Logic Analyzer tab</h2>
+      <ul>
+        <li><b>Digital</b> — 8 step-waveform traces with a live LED strip.</li>
+        <li><b>Analog</b> — the two analog channels, optionally scaled to volts against a 3.3 V reference.</li>
+        <li><b>Timing</b> — same traces plus measurement cursors.</li>
+      </ul>
+      <h3>Trigger</h3>
+      <p>Pick a channel and an edge, then set the mode to <b>Single shot</b> to arm. On the first matching
+         edge the capture is held with the trigger point at 75% of the window, and the hint line tells you
+         when it fired. Press the global <b>◉ Live</b> to release it — that button is already dim, because a
+         held capture counts as not-live.</p>
+      <h3>Cursors</h3>
+      <p>On the Timing view, click to place cursor A, click again for B. The toolbar reads out both
+         positions, Δt, and 1/Δt in Hz — enough to check a bit period or a pulse width without counting
+         divisions.</p>
+    </section>
+
+    <!-- ================= PROTOCOL ================= -->
+    <section id="protocol">
+      <h2>Protocol Analyzer tab</h2>
+      <h3>UART</h3>
+      <p>Every byte of the live stream with hex, decimal, binary, ASCII and the gap since the previous
+         byte. Bytes inside one USB read share a timestamp and show <code>0 µs</code>, so a non-zero Δt marks
+         a real chunk boundary — handy for spotting idle periods and framing hiccups.</p>
+      <div class="note"><strong>Why no parity/framing error column:</strong> Web Serial hands over bytes
+        that are already framed and does not expose per-byte UART error flags. Nothing here can invent them.</div>
+      <h3>I²C and SPI</h3>
+      <p>These decode from the digital channels captured by the logic analyzer, so they need to know which
+         line is which — set that in <em>Settings ▸ Protocol channel map</em> or in the tab's own selectors.
+         Decoding runs over the currently visible time window; <b>Decode window</b> forces a re-run.</p>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Decoder</th><th>Expects</th></tr></thead>
+        <tbody>
+          <tr><td>I²C</td><td>SCL and SDA. Detects START/STOP, samples SDA on SCL rising, reports address,
+            R/W, data bytes and ACK/NACK.</td></tr>
+          <tr><td>SPI</td><td>SCLK, MOSI, MISO and CS. Mode 0, MSB first, framed by active-low CS.</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <!-- ================= SIMULATOR ================= -->
+    <section id="simulator">
+      <h2>Simulator modes</h2>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Mode</th><th>Emits</th><th>Feeds</th></tr></thead>
+        <tbody>
+          <tr><td><b>Mixed</b></td><td>Telemetry text and binary frames on one wire</td><td>Every tab</td></tr>
+          <tr><td><b>Telemetry text</b></td><td>Plain <code>name=value</code> lines</td><td>Terminal, Graph</td></tr>
+          <tr><td><b>Binary frames</b></td><td>12-byte sample frames</td><td>Logic Analyzer, Analog</td></tr>
+          <tr><td><b>I²C bus traffic</b></td><td>A genuine bit-level I²C transaction</td><td>Protocol ▸ I2C</td></tr>
+          <tr><td><b>SPI bus traffic</b></td><td>A genuine bit-level SPI burst</td><td>Protocol ▸ SPI</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>The I²C and SPI modes generate real waveforms — START conditions, clocked bits, ACKs, chip select —
+         which the same decoders then read back. Nothing is short-circuited, so the tables are proof the
+         decoders work, not a mock-up.</p>
+    </section>
+
+    <!-- ================= CONFIG ================= -->
+    <section id="configuration">
+      <h2>Configuration</h2>
+      <p>Settings live in two places, with deliberately simple precedence:</p>
+      <pre><code>config.js defaults  &lt;  config.txt (first run only)  &lt;  browser storage</code></pre>
+      <ul>
+        <li><b>Browser storage</b> is the live store. Every change is saved immediately, which is what makes
+            settings survive a reload.</li>
+        <li><b>config.txt</b> is the portable form — readable, hand-editable, copyable between machines.
+            It seeds a browser that has no saved settings yet.</li>
+        <li><b>config.js</b> holds the factory defaults, including things not exposed in the UI: LOD buffer
+            sizes, channel names, telemetry patterns, USB vendor filters.</li>
+      </ul>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Settings menu</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td>Save configuration to config.txt</td><td>Downloads current settings as JSON.</td></tr>
+          <tr><td>Load configuration from file…</td><td>Applies a saved file immediately.</td></tr>
+          <tr><td>View current configuration…</td><td>Shows the live JSON, editable in place — the fastest
+            way to change something without touching a file.</td></tr>
+          <tr><td>Reset all configuration</td><td>Back to <code>config.js</code> defaults. Does not modify
+            <code>config.txt</code> on disk.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="tip"><strong>Deploying a house standard:</strong> set the app up once, save
+        <code>config.txt</code>, and drop it beside <code>serial_debug_assistant.html</code>. Every fresh
+        browser that loads the page starts with your baud rates, channel map and quick-send buttons.</div>
+    </section>
+
+    <!-- ================= EXPORT ================= -->
+    <section id="export">
+      <h2>Exporting</h2>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Command</th><th>Produces</th></tr></thead>
+        <tbody>
+          <tr><td>⇩ CSV on Terminal</td><td>timestamp, direction, text</td></tr>
+          <tr><td>⇩ CSV on Graph</td><td>one column per telemetry channel</td></tr>
+          <tr><td>⇩ CSV on Logic</td><td>timestamp, channel, level — one row per edge</td></tr>
+          <tr><td>⇩ CSV on Protocol</td><td>the decoded table for the active sub-tab</td></tr>
+          <tr><td>File ▸ Export terminal as Text</td><td>the log as plain text</td></tr>
+          <tr><td>File ▸ Export raw RX bytes</td><td><code>.bin</code> of the raw byte window</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>Exports stream through a generator to the File System Access API in ~256 KB chunks, so a
+         multi-million-row CSV never exists as one string in memory and the UI does not lock up.</p>
+    </section>
+
+    <!-- ================= SHORTCUTS ================= -->
+    <section id="shortcuts">
+      <h2>Keyboard shortcuts</h2>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>Key</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Connect / disconnect</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Freeze / resume the display (outside a text box)</td></tr>
+          <tr><td><kbd>1</kbd> – <kbd>4</kbd></td><td>Jump to Terminal / Graph / Logic / Protocol</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Clear the active buffer</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>New session — clear everything</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Find in the terminal buffer</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Export the active tab as CSV</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a log file into the terminal</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Toggle dark / light theme</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Copy the visible buffer</td></tr>
+          <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Recall transmit history</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close a dialog or the find bar</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <!-- ================= TROUBLESHOOTING ================= -->
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+
+      <h3>"Web Serial is not available in this browser context"</h3>
+      <p>Three causes, and the banner names which one applies:</p>
+      <ul>
+        <li>Not a Chromium browser. Chrome, Edge and Opera on desktop implement Web Serial; Firefox and
+            Safari do not.</li>
+        <li>Not a secure context — you opened the file with <code>file://</code>. Serve over
+            <code>http://localhost</code> or HTTPS.</li>
+        <li>Running inside an iframe, where the API is blocked. Open the page in its own tab.</li>
+      </ul>
+
+      <h3>The port is missing from the list</h3>
+      <p>Browsers only list ports you have explicitly approved. Press <b>＋</b>. If the chooser itself is
+         empty, the OS has no driver bound to the device — check Device Manager or <code>dmesg</code>. If
+         you granted the wrong port, <em>Settings ▸ Forget remembered ports</em> starts over.</p>
+
+      <h3>"Failed to open serial port"</h3>
+      <p>Almost always something else already holds it — Arduino IDE's serial monitor, a screen/minicom
+         session, PlatformIO, or another tab of this app. Close the other user first.</p>
+
+      <h3>Text arrives as garbage</h3>
+      <p>Baud mismatch, nearly every time. Confirm the rate in your firmware. If it is right, check data
+         bits and parity behind <b>⚙</b>. Consistent mojibake with a plausible line rhythm means the wrong
+         rate; totally random bytes with no line structure can also mean a floating RX line or a missing
+         common ground.</p>
+
+      <h3>Nothing appears on the Graph tab</h3>
+      <p>Channels are discovered from <code>name=value</code> pairs. Check the Terminal tab first — if the
+         raw text is arriving but no channels appear, the format is not matching. Values must be plain
+         numbers; units glued on (<code>temp=25.4C</code>) will not parse. Enable positional CSV if you send
+         bare comma-separated numbers.</p>
+
+      <h3>I²C / SPI tables stay empty</h3>
+      <p>They decode from digital channels, so first confirm the Logic Analyzer tab actually shows edges.
+         Then check the channel map matches your wiring — decoding SCL on a line that is really SDA yields
+         nothing. Decoding covers the visible window only, so zoom out or press <b>Decode window</b>.</p>
+
+      <h3>Sending fails</h3>
+      <p>If the device never replies, confirm the line ending: many firmwares wait for <code>\n</code> and
+         will ignore a bare string. With HEX ticked the input must be whitespace-separated hex pairs.</p>
+
+      <h3>The device was unplugged</h3>
+      <p>The app notices, reports it and disconnects cleanly. Your captured data is kept — plug back in,
+         press <b>＋</b> if the port identity changed, and reconnect.</p>
+    </section>
+
+    <!-- ================= ARCHITECTURE ================= -->
+    <section id="architecture">
+      <h2>How it works inside</h2>
+      <p>Useful if you intend to modify it.</p>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>File</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><code>serial_debug_assistant.html</code></td><td>Markup only.</td></tr>
+          <tr><td><code>style.css</code></td><td>All styling; both themes as CSS custom properties.</td></tr>
+          <tr><td><code>config.js</code></td><td>Factory defaults. Plain data, no logic.</td></tr>
+          <tr><td><code>script.js</code></td><td><code>SerialBackend</code>: port I/O, LOD storage, decoders, streaming export.</td></tr>
+          <tr><td><code>app.js</code></td><td>UI controller. Owns what you touch, owns no storage algorithms.</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <h3>Bounded memory, unbounded history</h3>
+      <p>An hour of logic capture is millions of points per channel. Keeping them in an array either
+         exhausts memory or makes every redraw O(n). Storage instead uses cascaded ring buffers: level 0
+         holds raw samples, and each level above collapses 16 points of the level below into a
+         (min, max, avg) triple. Memory per channel stays constant while the time range covered grows
+         geometrically.</p>
+      <p>A chart asks for about a screen's worth of points and is served from whichever level is dense
+         enough, with LTTB decimation inside that level so peaks and troughs survive rather than being
+         thrown away by naive every-Nth-point striding.</p>
+
+      <h3>One writer, one stream</h3>
+      <p>A <code>WritableStream</code> permits exactly one active writer. The connection takes that single
+         lock when the port opens and every send goes through it; text is encoded on the way in. Piping an
+         encoder stream in and also calling <code>getWriter()</code> elsewhere is what produces
+         <em>"Cannot create writer when WritableStream is locked"</em>.</p>
+
+      <h3>Render loop</h3>
+      <p>Redraws are driven by <code>requestAnimationFrame</code>, capped, and only the visible view is
+         drawn. Arriving data marks state dirty rather than triggering a paint, so a fast device cannot
+         out-run the compositor.</p>
+    </section>
+
+    <footer>
+      <span>Serial Debug Assistant — documentation</span>
+      <span class="head-spacer"></span>
+      <a href="../serial_debug_assistant.html">⌁ Open the terminal</a>
+      <a href="#" id="backTop">Back to top ↑</a>
+    </footer>
+
+  </main>
+</div>
+
+<button id="toTop" title="Back to top" aria-label="Back to top">↑</button>
+
+<script src="serial_terminal_docs.js"></script>
+</body>
+</html>

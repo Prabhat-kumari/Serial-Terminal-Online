@@ -1,0 +1,44 @@
+{
+  "_comment": "Serial Debug Assistant configuration. Plain JSON. Keep this file beside serial_debug_assistant.html to seed a fresh browser, or load it from Settings > Load configuration. Unknown keys are ignored.",
+  "app": "Serial Debug Assistant",
+  "version": "2.0.0",
+  "savedAt": "2026-08-06T00:00:00.000Z",
+  "prefs": {
+    "theme": "dark",
+    "showGrid": true,
+    "autoscroll": true,
+    "showTimestamps": true,
+    "tsFormat": "time-ms",
+    "echoTx": true,
+    "localEcho": false,
+    "maxLines": 20000,
+    "parseMode": "auto",
+    "positional": true,
+    "lineEnding": "\n",
+    "hexSend": false,
+    "source": "device",
+    "simMode": "mixed",
+    "serial": {
+      "baudRate": 115200,
+      "dataBits": 8,
+      "stopBits": 1,
+      "parity": "none",
+      "flowControl": "none",
+      "bufferSize": 65536
+    },
+    "graphWindow": 15000,
+    "graphAutoscale": true,
+    "graphNormalize": false,
+    "logicTimebase": 6000,
+    "analogTimebase": 6000,
+    "i2c": { "scl": 0, "sda": 1 },
+    "spi": { "sclk": 2, "mosi": 3, "miso": 4, "cs": 5 },
+    "autoDecodeMs": 500,
+    "macros": [
+      { "label": "ping",    "data": "ping",    "hex": false },
+      { "label": "status",  "data": "status?", "hex": false },
+      { "label": "reset",   "data": "reset",   "hex": false },
+      { "label": "0x01 A5", "data": "01 A5",   "hex": true  }
+    ]
+  }
+}

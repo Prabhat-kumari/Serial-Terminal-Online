@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serial Debug Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== MENU BAR ===================== -->
+  <div id="menubar">
+    <div class="menu-brand"><span class="dot" id="brandDot"></span><span>SERIAL DEBUG ASSISTANT</span></div>
+
+    <div class="menu-item" data-menu="file">File
+      <div class="dropdown">
+        <div class="dd-item" data-act="new-session">New Session<span class="kbd">Ctrl+N</span></div>
+        <div class="dd-item" data-act="open-log">Open Log…<span class="kbd">Ctrl+O</span></div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="export-csv">Export active tab as CSV<span class="kbd">Ctrl+S</span></div>
+        <div class="dd-item" data-act="export-txt">Export terminal as Text</div>
+        <div class="dd-item" data-act="export-raw">Export raw RX bytes (.bin)</div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="edit">Edit
+      <div class="dropdown">
+        <div class="dd-item" data-act="clear-buffer">Clear active buffer<span class="kbd">Ctrl+K</span></div>
+        <div class="dd-item" data-act="clear-all">Clear everything</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="copy-all">Copy visible buffer<span class="kbd">Ctrl+Shift+C</span></div>
+        <div class="dd-item" data-act="find">Find…<span class="kbd">Ctrl+F</span></div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="view">View
+      <div class="dropdown">
+        <div class="dd-item check" data-act="toggle-timestamps" data-pref="showTimestamps">Show timestamps</div>
+        <div class="dd-item check" data-act="toggle-grid" data-pref="showGrid">Show grid</div>
+        <div class="dd-item check" data-act="toggle-autoscroll" data-pref="autoscroll">Auto-scroll</div>
+        <div class="dd-item check" data-act="toggle-echo" data-pref="echoTx">Echo transmitted data</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="toggle-theme">Toggle theme<span class="kbd">Ctrl+T</span></div>
+        <div class="dd-item" data-act="fullscreen">Full screen<span class="kbd">F11</span></div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="settings">Settings
+      <div class="dropdown">
+        <div class="dd-item" data-act="port-settings">Port settings…</div>
+        <div class="dd-item" data-act="parse-settings">Data &amp; parsing…</div>
+        <div class="dd-item" data-act="proto-settings">Protocol channel map…</div>
+        <div class="dd-item" data-act="macro-settings">Quick-send buttons…</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="save-config">Save configuration to config.txt</div>
+        <div class="dd-item" data-act="load-config">Load configuration from file…</div>
+        <div class="dd-item" data-act="view-config">View current configuration…</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="forget-ports">Forget remembered ports</div>
+        <div class="dd-item" data-act="reset-defaults">Reset all configuration</div>
+      </div>
+    </div>
+
+    <div class="menu-item" data-menu="help">Help
+      <div class="dropdown">
+        <div class="dd-item" data-act="docs">Documentation<span class="kbd">F1</span></div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="shortcuts">Keyboard shortcuts…</div>
+        <div class="dd-item" data-act="frame-format">Binary frame format…</div>
+        <div class="dd-item" data-act="about-open">About</div>
+      </div>
+    </div>
+
+    <div class="menu-spacer"></div>
+    <!-- Opens in a new tab on purpose: navigating away would close the serial
+         port and discard the capture. -->
+    <a class="menu-link" href="doc/serial_terminal_docs.html" target="_blank" rel="noopener"
+       title="Open the documentation in a new tab — guides, frame format, shortcuts and troubleshooting (F1)">📖 Docs ↗</a>
+    <a class="menu-www" href="doc/serial_terminal_docs.html" target="_blank" rel="noopener"
+       title="Documentation and reference">WWW.DEVTOOLS.COM</a>
+  </div>
+
+  <!-- ===================== COMPATIBILITY BANNER ===================== -->
+  <div id="compat">
+    <b>Web Serial is not available in this browser context.</b>
+    <span id="compatDetail"></span>
+    You can still explore every feature using <b>Simulator</b> mode.
+  </div>
+
+  <!-- ===================== TOOLBAR ===================== -->
+  <div id="toolbar">
+    <div class="tb-group" title="Where data comes from. Device reads a real serial port over USB; Simulator generates a synthetic byte stream through the same parser, so you can try every feature with no hardware attached. Locked while connected.">
+      <div class="seg" id="sourceSeg">
+        <button data-source="device" title="Read from a real serial port over USB">Device</button>
+        <button data-source="sim" title="Generate a synthetic byte stream — no hardware needed">Simulator</button>
+      </div>
+    </div>
+
+    <div class="tb-sep"></div>
+
+    <div class="tb-group" id="grpPort" title="Which serial port to open. Browsers only expose ports you have explicitly granted access to — use ＋ to add one.">
+      <span class="tb-label">Port</span>
+      <select id="selPort" title="Ports you have already granted this page access to"></select>
+      <button class="btn icon" id="btnRequestPort" title="Pick a new serial port — opens the browser's port chooser and asks for permission">＋</button>
+    </div>
+
+    <div class="tb-group" title="Bits per second. Must match what the device transmits at, or you get garbage. Pick from the list or type any custom rate.">
+      <span class="tb-label">Baud</span>
+      <input class="tb-input" id="selBaud" list="baudList" style="width:82px" inputmode="numeric"
+             title="Bits per second — must match the device. Pick from the list or type a custom rate.">
+      <datalist id="baudList"></datalist>
+    </div>
+    <div class="tb-group">
+      <button class="btn icon" id="btnPortSettings"
+              title="More port settings: data bits, parity, stop bits, flow control and read-buffer size. The status bar shows the result, e.g. 115200-8-N-1.">⚙</button>
+    </div>
+
+    <div class="tb-sep"></div>
+    <button class="btn primary" id="btnConnect"
+            title="Open the selected port and start reading (Ctrl+Enter)">▶ Connect</button>
+    <div class="status-chip" id="connChip" title="Connection state"><span class="led" id="connLed"></span><span id="connText">Disconnected</span></div>
+
+    <div class="tb-sep"></div>
+
+    <!-- Global controls — these act on every tab, not just the visible one -->
+    <div class="tb-group" id="grpGlobal">
+      <button class="btn" id="btnFreeze" title="Hold every view where it is. Data keeps arriving and is still recorded — only the display stops. Resume keeps your zoom and scroll position. (Space)">⏸ Freeze</button>
+      <button class="btn" id="btnLive" title="Snap every view back to live: unfreeze, release any trigger hold, and resume following the newest data">◉ Live</button>
+      <button class="btn danger" id="btnClearAll"
+              title="Empty every buffer at once — terminal, telemetry channels, logic capture and protocol tables. Cannot be undone; export first if you need the data. (Ctrl+K clears only the tab you are on.)">🗑 Clear All</button>
+    </div>
+
+    <div class="tb-sep"></div>
+    <div class="tb-group" id="grpSim" title="What the simulator pretends to be. Each mode feeds a different set of tabs.">
+      <span class="tb-label">Sim</span>
+      <select id="selSimMode" style="width:130px"
+              title="What the simulator transmits — pick the one matching the tab you want to exercise">
+        <option value="mixed" title="Telemetry text and binary frames on one wire — fills every tab">Mixed (text+frames)</option>
+        <option value="telemetry" title="Plain name=value lines — feeds Terminal and Graph">Telemetry text</option>
+        <option value="binary" title="12-byte sample frames — feeds Logic Analyzer and Analog">Binary frames</option>
+        <option value="i2c" title="A real bit-level I²C transaction — feeds Protocol ▸ I2C">I²C bus traffic</option>
+        <option value="spi" title="A real bit-level SPI burst — feeds Protocol ▸ SPI">SPI bus traffic</option>
+      </select>
+    </div>
+
+    <div class="tb-sep"></div>
+    <button class="btn icon" id="btnExportCsv"
+            title="Save the tab you are on as a CSV file — terminal log, telemetry channels, logic edges or the decoded protocol table. Streams to disk, so large captures are fine. (Ctrl+S)">⇩ CSV</button>
+
+    <div class="grow"></div>
+    <div class="theme-toggle" id="themeToggle" title="Switch between the dark and light colour scheme (Ctrl+T)"><span id="themeIcon">🌙</span><span id="themeLabel">Dark</span></div>
+  </div>
+
+  <!-- ===================== LAYER-1 TABS ===================== -->
+  <div id="tabs-l1">
+    <div class="tab-l1 active" data-l1="terminal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Terminal
+    </div>
+    <div class="tab-l1" data-l1="graph">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M4 19V5"/><path d="M6 15l4-5 3 3 5-7"/></svg>Graph
+    </div>
+    <div class="tab-l1" data-l1="logic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4v4H3zM3 14h4v4H3z"/><path d="M7 8h6V6h5M7 16h4v2h7"/></svg>Logic Analyzer
+    </div>
+    <div class="tab-l1" data-l1="protocol">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Protocol Analyzer
+    </div>
+  </div>
+
+  <!-- ===================== LAYER-2 TABS ===================== -->
+  <div id="tabs-l2"></div>
+
+  <!-- ===================== CONTENT ===================== -->
+  <div id="content">
+
+    <!-- ---------------- TERMINAL ---------------- -->
+    <div class="panel active" id="panel-terminal">
+      <div class="view active" data-view="Console">
+        <div class="findbar hidden" id="findBar">
+          <span class="tb-label">Find</span>
+          <input class="tb-input" id="findInput" placeholder="Search buffer… (regex with /pattern/)">
+          <label class="chk"><input type="checkbox" id="findCase"> Match case</label>
+          <span class="count" id="findCount">—</span>
+          <button class="btn sm" id="findPrev">▲</button>
+          <button class="btn sm" id="findNext">▼</button>
+          <button class="btn sm ghost" id="findClose">✕</button>
+        </div>
+        <div class="term-wrap">
+          <div class="term-main">
+            <div class="term-scroll" id="termScroll"></div>
+            <div class="term-empty" id="termEmpty">
+              <div class="big">No data yet</div>
+              <div class="small">Pick <b>Device</b> and press <b>＋</b> to grant access to a serial port, then
+                <b>Connect</b>. No hardware to hand? Switch to <b>Simulator</b> and connect — every tab works
+                against a synthetic byte stream that runs through the same parser as real hardware.</div>
+            </div>
+            <div class="scroll-pill hidden" id="scrollPill">↓ Jump to latest</div>
+          </div>
+          <div class="term-side" id="termSide"></div>
+        </div>
+        <div class="term-send">
+          <div class="term-send-row">
+            <input type="text" id="txInput" placeholder="Type data to transmit…  (↑ / ↓ recalls history)" autocomplete="off" spellcheck="false">
+            <select id="lineEnding" style="width:82px"></select>
+            <label class="chk" title="Interpret the input as whitespace-separated hex bytes"><input type="checkbox" id="hexSend"> HEX</label>
+            <button class="btn primary" id="btnSend">Send ▸</button>
+          </div>
+          <div class="macros" id="macroBar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------------- GRAPH ---------------- -->
+    <div class="panel" id="panel-graph">
+      <div class="view active" data-view="Line Chart">
+        <div class="plot-toolbar">
+          <span class="tb-label">Window</span><select id="graphWindow" style="width:90px"></select>
+          <label class="chk"><input type="checkbox" id="graphAutoscale" checked> Auto-scale Y</label>
+          <label class="chk" title="Scale each channel to its own range so channels of very different magnitude stay comparable"><input type="checkbox" id="graphNormalize"> Normalise</label>
+          <div class="tb-sep"></div>
+          <button class="btn sm" id="btnGraphFit">Fit all</button>
+          <span class="hint">Wheel = zoom · drag = pan · shift+drag = measure</span>
+        </div>
+        <div class="plot-panel">
+          <div class="plot-main">
+            <canvas class="plot" id="graphCanvas"></canvas>
+            <div class="plot-tip" id="graphTip"></div>
+          </div>
+          <div class="plot-side" id="graphSide"></div>
+        </div>
+      </div>
+
+      <div class="view" data-view="Stacked">
+        <div class="plot-panel">
+          <div class="plot-main"><canvas class="plot" id="stackCanvas"></canvas></div>
+          <div class="plot-side" id="stackSide"></div>
+        </div>
+      </div>
+
+      <div class="view" data-view="XY Plot">
+        <div class="plot-toolbar">
+          <span class="tb-label">X</span><select id="xyX" style="width:130px"></select>
+          <span class="tb-label">Y</span><select id="xyY" style="width:130px"></select>
+          <span class="hint">Plots the most recent samples of one channel against another.</span>
+        </div>
+        <div class="plot-panel">
+          <div class="plot-main"><canvas class="plot" id="xyCanvas"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------------- LOGIC ANALYZER ---------------- -->
+    <div class="panel" id="panel-logic">
+      <div class="view active" data-view="Digital">
+        <div class="logic-panel">
+          <div class="logic-toolbar">
+            <span class="tb-label">Trigger</span>
+            <select id="trigChannel" style="width:64px"></select>
+            <select id="trigEdge" style="width:120px">
+              <option value="rising">Rising edge</option>
+              <option value="falling">Falling edge</option>
+              <option value="either">Either edge</option>
+            </select>
+            <select id="trigMode" style="width:104px">
+              <option value="free">Run free</option>
+              <option value="single">Single shot</option>
+            </select>
+            <div class="tb-sep"></div>
+            <span class="tb-label">Timebase</span><select id="logicTimebase" style="width:84px"></select>
+            <div class="tb-sep"></div>
+            <span class="hint" id="logicHint"></span>
+          </div>
+          <div class="led-strip" id="ledStrip"></div>
+          <div class="canvas-wrap">
+            <canvas class="plot" id="logicCanvas"></canvas>
+            <div class="plot-tip" id="logicTip"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" data-view="Analog">
+        <div class="logic-panel">
+          <div class="logic-toolbar">
+            <span class="tb-label">Channels</span><span id="analogLegend" class="mono"></span>
+            <div class="tb-sep"></div>
+            <span class="tb-label">Timebase</span><select id="analogTimebase" style="width:84px"></select>
+            <div class="tb-sep"></div>
+            <label class="chk"><input type="checkbox" id="analogVolts"> Show as volts (3.3 V ref)</label>
+          </div>
+          <div class="canvas-wrap"><canvas class="plot" id="analogCanvas"></canvas></div>
+        </div>
+      </div>
+
+      <div class="view" data-view="Timing">
+        <div class="logic-panel">
+          <div class="logic-toolbar">
+            <span class="tb-label">Cursor A</span><span class="mono" id="cursorAVal">—</span>
+            <span class="tb-label">Cursor B</span><span class="mono" id="cursorBVal">—</span>
+            <span class="tb-label">Δt</span><span class="mono" id="cursorDeltaVal" style="color:var(--accent)">—</span>
+            <span class="tb-label">1/Δt</span><span class="mono" id="cursorFreqVal">—</span>
+            <div class="tb-sep"></div>
+            <button class="btn sm ghost" id="btnClearCursors">Clear cursors</button>
+            <span class="hint">Click to place cursor A, click again for B.</span>
+          </div>
+          <div class="canvas-wrap"><canvas class="plot" id="timingCanvas"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------------- PROTOCOL ANALYZER ---------------- -->
+    <div class="panel" id="panel-protocol">
+      <div class="view active" data-view="UART">
+        <div class="protocol-panel">
+          <div class="proto-toolbar">
+            <span class="tb-label" id="uartFrameCount">0 bytes</span>
+            <div class="tb-sep"></div>
+            <label class="chk"><input type="checkbox" id="uartOnlyRx"> RX only</label>
+            <span class="hint">Byte-level view of the live stream, with inter-byte gaps — useful for spotting framing hiccups and idle periods.</span>
+          </div>
+          <div class="proto-table-wrap">
+            <table class="proto">
+              <thead><tr><th>Time</th><th>Dir</th><th>Hex</th><th>Dec</th><th>Bin</th><th>ASCII</th><th>Δt</th></tr></thead>
+              <tbody id="uartBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" data-view="I2C">
+        <div class="protocol-panel">
+          <div class="proto-toolbar">
+            <span class="tb-label">SCL</span><select id="i2cScl" style="width:64px"></select>
+            <span class="tb-label">SDA</span><select id="i2cSda" style="width:64px"></select>
+            <span class="tb-label">Address filter</span><input class="tb-input" id="i2cFilter" placeholder="e.g. 0x3C" style="width:96px">
+            <div class="tb-sep"></div>
+            <button class="btn sm" id="btnDecodeI2c">Decode window</button>
+            <span class="tb-label" id="i2cFrameCount">0 transactions</span>
+          </div>
+          <div class="proto-table-wrap">
+            <table class="proto">
+              <thead><tr><th>Time</th><th>Address</th><th>R/W</th><th>Data</th><th>ACK</th><th>Bytes</th></tr></thead>
+              <tbody id="i2cBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" data-view="SPI">
+        <div class="protocol-panel">
+          <div class="proto-toolbar">
+            <span class="tb-label">SCLK</span><select id="spiSclk" style="width:64px"></select>
+            <span class="tb-label">MOSI</span><select id="spiMosi" style="width:64px"></select>
+            <span class="tb-label">MISO</span><select id="spiMiso" style="width:64px"></select>
+            <span class="tb-label">CS</span><select id="spiCs" style="width:64px"></select>
+            <div class="tb-sep"></div>
+            <button class="btn sm" id="btnDecodeSpi">Decode window</button>
+            <span class="tb-label" id="spiFrameCount">0 transactions</span>
+          </div>
+          <div class="proto-table-wrap">
+            <table class="proto">
+              <thead><tr><th>Time</th><th>CS</th><th>MOSI</th><th>MISO</th><th>Bytes</th></tr></thead>
+              <tbody id="spiBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===================== STATUS BAR ===================== -->
+  <div id="statusbar">
+    <div class="sb-item">RX <b id="sbRx">0 B</b><span id="sbRxRate"></span></div>
+    <div class="sb-item">TX <b id="sbTx">0 B</b></div>
+    <div class="sb-sep"></div>
+    <div class="sb-item" id="sbConfig">115200-8-N-1</div>
+    <div class="sb-sep"></div>
+    <div class="sb-item" id="sbPort">no port</div>
+    <div class="sb-sep"></div>
+    <div class="sb-item">Samples <b id="sbSamples">0</b></div>
+    <div class="grow"></div>
+    <div class="sb-item" id="sbMode">IDLE</div>
+    <div class="sb-sep"></div>
+    <div class="sb-item" id="sbClock">00:00:00</div>
+  </div>
+</div>
+
+<!-- ===================== MODALS ===================== -->
+<div class="overlay" id="overlayAbout">
+  <div class="modal">
+    <div class="modal-head"><h3>About</h3><div class="modal-close" data-close="overlayAbout">✕</div></div>
+    <div class="modal-body">
+      <div class="about-logo">⌁ Serial Debug Assistant</div>
+      <div class="about-sub">A UART · I²C · SPI · logic-analyzer workbench that runs in a browser tab, talking to
+        real hardware over the Web Serial API.</div>
+      <div class="about-row"><span>Version</span><span id="aboutVersion">—</span></div>
+      <div class="about-row"><span>Build</span><span id="aboutBuild">—</span></div>
+      <div class="about-row"><span>Engine</span><span>HTML5 Canvas · Vanilla JS · Web Serial</span></div>
+      <div class="about-row"><span>Web Serial</span><span id="aboutSerial">—</span></div>
+      <div class="about-row"><span>Storage</span><span>LOD ring buffers (bounded memory)</span></div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-close="overlayAbout">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayPort">
+  <div class="modal">
+    <div class="modal-head"><h3>Port settings</h3><div class="modal-close" data-close="overlayPort">✕</div></div>
+    <div class="modal-body">
+      <div class="field-row"><label>Baud rate</label><input class="tb-input" id="m_baud" list="baudList"></div>
+      <div class="field-row"><label>Data bits</label><select id="m_data"></select></div>
+      <div class="field-row"><label>Parity</label><select id="m_parity"></select></div>
+      <div class="field-row"><label>Stop bits</label><select id="m_stop"></select></div>
+      <div class="field-row"><label>Flow control</label><select id="m_flow"></select></div>
+      <div class="field-row"><label>Read buffer (bytes)</label><input class="tb-input" id="m_bufsize" inputmode="numeric"></div>
+      <div class="field-note">Changes apply on the next connect. A port cannot be reconfigured while open.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="overlayPort">Cancel</button>
+      <button class="btn primary" id="btnApplyPort">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayParse">
+  <div class="modal">
+    <div class="modal-head"><h3>Data &amp; parsing</h3><div class="modal-close" data-close="overlayParse">✕</div></div>
+    <div class="modal-body">
+      <div class="field-row"><label>Interpret incoming data as</label>
+        <select id="m_parseMode">
+          <option value="auto">Auto (text + binary frames)</option>
+          <option value="text">Text / telemetry only</option>
+          <option value="binary">Binary frames only</option>
+          <option value="raw">Raw bytes only</option>
+        </select>
+      </div>
+      <div class="field-note">Auto peels valid 12-byte frames (0xAA sync + XOR checksum) out of the stream and
+        routes them to the logic analyzer; everything else is treated as text.</div>
+      <div class="field-row"><label>Timestamps</label>
+        <select id="m_tsFormat">
+          <option value="time-ms">Wall clock + ms</option>
+          <option value="elapsed">Elapsed since connect</option>
+          <option value="none">None</option>
+        </select>
+      </div>
+      <div class="field-row"><label>Terminal line buffer</label><input class="tb-input" id="m_maxLines" inputmode="numeric"></div>
+      <div class="field-row"><label>Accept positional CSV</label><select id="m_positional"><option value="1">Yes — 1,2,3 → ch0,ch1,ch2</option><option value="0">No</option></select></div>
+      <div class="field-row"><label>Local echo</label><select id="m_localEcho"><option value="0">Off</option><option value="1">On</option></select></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="overlayParse">Cancel</button>
+      <button class="btn primary" id="btnApplyParse">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayProto">
+  <div class="modal">
+    <div class="modal-head"><h3>Protocol channel map</h3><div class="modal-close" data-close="overlayProto">✕</div></div>
+    <div class="modal-body">
+      <div class="field-note">The I²C and SPI decoders read the digital channels captured by the logic analyzer,
+        so they need to know which line is which.</div>
+      <div class="field-row"><label>I²C — SCL</label><select id="m_i2cScl"></select></div>
+      <div class="field-row"><label>I²C — SDA</label><select id="m_i2cSda"></select></div>
+      <div class="field-row"><label>SPI — SCLK</label><select id="m_spiSclk"></select></div>
+      <div class="field-row"><label>SPI — MOSI</label><select id="m_spiMosi"></select></div>
+      <div class="field-row"><label>SPI — MISO</label><select id="m_spiMiso"></select></div>
+      <div class="field-row"><label>SPI — CS</label><select id="m_spiCs"></select></div>
+      <div class="field-row"><label>Auto-decode interval</label><select id="m_autoDecode">
+        <option value="0">Manual only</option><option value="250">250 ms</option>
+        <option value="500">500 ms</option><option value="1000">1 s</option></select></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="overlayProto">Cancel</button>
+      <button class="btn primary" id="btnApplyProto">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayMacros">
+  <div class="modal wide">
+    <div class="modal-head"><h3>Quick-send buttons</h3><div class="modal-close" data-close="overlayMacros">✕</div></div>
+    <div class="modal-body">
+      <div class="field-note">Each row becomes a button under the transmit box. Tick <b>HEX</b> to send the
+        payload as whitespace-separated hex bytes (<code class="mono">01 A5 FF</code>) instead of text.
+        Text payloads get the current line ending appended; hex payloads are sent raw.</div>
+      <div class="table-editor">
+        <table class="proto editor">
+          <thead><tr><th style="width:26px"></th><th style="width:150px">Label</th><th>Payload</th>
+            <th style="width:52px">HEX</th><th style="width:36px"></th></tr></thead>
+          <tbody id="macroEditBody"></tbody>
+        </table>
+      </div>
+      <div id="macroError" class="field-note" style="color:var(--err)"></div>
+      <div style="display:flex; gap:8px; margin-top:10px">
+        <button class="btn sm" id="btnMacroAdd">＋ Add row</button>
+        <button class="btn sm ghost" id="btnMacroDefaults">Restore defaults</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="overlayMacros">Cancel</button>
+      <button class="btn primary" id="btnApplyMacros">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayConfig">
+  <div class="modal wide">
+    <div class="modal-head"><h3>Current configuration</h3><div class="modal-close" data-close="overlayConfig">✕</div></div>
+    <div class="modal-body">
+      <div class="field-note" id="configSource"></div>
+      <textarea id="configText" class="config-text mono" spellcheck="false"></textarea>
+      <div id="configError" class="field-note" style="color:var(--err)"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="overlayConfig">Close</button>
+      <button class="btn" id="btnConfigCopy">Copy</button>
+      <button class="btn" id="btnConfigDownload">Save as config.txt</button>
+      <button class="btn primary" id="btnConfigApply">Apply edits</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayKeys">
+  <div class="modal">
+    <div class="modal-head"><h3>Keyboard shortcuts</h3><div class="modal-close" data-close="overlayKeys">✕</div></div>
+    <div class="modal-body">
+      <div class="kbd-list">
+        <kbd>F1</kbd><span>Open the documentation in a new tab</span>
+        <kbd>Ctrl + Enter</kbd><span>Connect / disconnect</span>
+        <kbd>Ctrl + K</kbd><span>Clear the active buffer</span>
+        <kbd>Ctrl + N</kbd><span>New session (clear everything)</span>
+        <kbd>Ctrl + F</kbd><span>Find in terminal buffer</span>
+        <kbd>Ctrl + S</kbd><span>Export the active tab as CSV</span>
+        <kbd>Ctrl + O</kbd><span>Open a log file into the terminal</span>
+        <kbd>Ctrl + T</kbd><span>Toggle dark / light theme</span>
+        <kbd>Ctrl + Shift + C</kbd><span>Copy the visible buffer</span>
+        <kbd>Space</kbd><span>Freeze / resume the display (outside a text box)</span>
+        <kbd>1 – 4</kbd><span>Jump to Terminal / Graph / Logic / Protocol</span>
+        <kbd>↑ / ↓</kbd><span>Recall transmit history</span>
+        <kbd>Esc</kbd><span>Close dialog or find bar</span>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-close="overlayKeys">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayFrame">
+  <div class="modal wide">
+    <div class="modal-head"><h3>Binary frame format</h3><div class="modal-close" data-close="overlayFrame">✕</div></div>
+    <div class="modal-body">
+      <div class="field-note">Send this 12-byte little-endian frame from your firmware and the logic analyzer,
+        analog view and I²C/SPI decoders all light up. Mixed freely with plain text in <b>Auto</b> mode.</div>
+      <div class="about-row"><span>[0]</span><span>0xAA sync</span></div>
+      <div class="about-row"><span>[1]</span><span>frame type — 0x01 = sample</span></div>
+      <div class="about-row"><span>[2..5]</span><span>uint32 device timestamp, milliseconds</span></div>
+      <div class="about-row"><span>[6]</span><span>digital bitmask — bit N = channel DN</span></div>
+      <div class="about-row"><span>[7..8]</span><span>uint16 analog A0 (0–4095)</span></div>
+      <div class="about-row"><span>[9..10]</span><span>uint16 analog A1 (0–4095)</span></div>
+      <div class="about-row"><span>[11]</span><span>checksum — XOR of bytes 0..10</span></div>
+      <div class="field-note" style="margin-top:14px">Plain-text telemetry works too, no framing required:
+        <code class="mono">temp=25.4,rpm=1200</code> — channels are discovered automatically as they appear.</div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-close="overlayFrame">Close</button></div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+<input type="file" id="fileOpen" accept=".txt,.log,.csv,.bin" class="hidden">
+<input type="file" id="fileConfig" accept=".txt,.json" class="hidden">
+
+<script src="config.js"></script>
+<script src="script.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
