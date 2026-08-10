@@ -1,6 +1,6 @@
 {
   "_comment": "Serial Debug Assistant configuration. Plain JSON. Keep this file beside serial_debug_assistant.html to seed a fresh browser, or load it from Settings > Load configuration. Unknown keys are ignored.",
-  "app": "Serial Debug Assistant",
+  "app": "Serial Terminal Online",
   "version": "2.0.0",
   "savedAt": "2026-08-06T00:00:00.000Z",
   "prefs": {
@@ -35,7 +35,7 @@
     "spi": { "sclk": 2, "mosi": 3, "miso": 4, "cs": 5 },
     "autoDecodeMs": 500,
     "macros": [
-      { "label": "ping",    "data": "ping",    "hex": false },
+      { "label": "hello-world!",    "data": "hello-world!",    "hex": false },
       { "label": "status",  "data": "status?", "hex": false },
       { "label": "reset",   "data": "reset",   "hex": false },
       { "label": "0x01 A5", "data": "01 A5",   "hex": true  }
