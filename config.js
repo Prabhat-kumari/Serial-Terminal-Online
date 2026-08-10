@@ -12,7 +12,7 @@
 window.APP_CONFIG = {
 
   app: {
-    name: "Serial Debug Assistant",
+    name: "Serial Terminal Online",
     version: "2.0.0",
     build: "2026.08.06",
   },
