@@ -6,7 +6,13 @@
 
 A high-performance, client-side hardware debugging utility powered by the **Web Serial API Standard**. This application eliminates legacy desktop client requirements (e.g., PuTTY, Minicom, RealTerm), offering firmware engineers a frictionless, zero-installation interface to monitor, trace, and stream bi-directional data streams to edge microcontrollers directly from a secure browser sandbox.
 
-🚀 **[Launch Live Workspace Engine](https://prabhat-kumar-tech.github.io/Serial-Terminal-Online/)**
+🚀 **[Launch Live Demo](https://prabhat-kumar-tech.github.io/Serial-Terminal-Online/)**
+
+---
+
+## 📸 Application Preview
+
+![Serial Terminal Online Dashboard](assets/Main_page_img.png)
 
 ---
 
